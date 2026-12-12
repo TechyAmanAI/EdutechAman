@@ -6,7 +6,7 @@ if (!defined('STORE')) exit;
 function admin_route(array $s, bool $post): void {
     private_page();
     $at = $s[0] ?? '';
-    if (setting('admin_hash') === '') { if ($at !== 'setup') go('admin/setup'); admin_setup($post); return; }
+    if (setting('admin_hash') === '' || reset_asked()) { if ($at !== 'setup') go('admin/setup'); admin_setup($post); return; }
     if ($at === 'setup') go('admin');
     if ($at === 'login' || !is_admin()) { admin_login($post, $at !== '' && $at !== 'login'); return; }
     if ($post) {
@@ -23,21 +23,25 @@ function admin_route(array $s, bool $post): void {
 }
 
 /* ---------- signing in ---------- */
+const RESET_FILE = DATA . '/reset-password.txt';
+/** Forgot the password: the owner makes this file on the host, next to the database, then needs the setup code too. It counts for one day. */
+function reset_asked(): bool { clearstatcache(); return is_file(RESET_FILE) && filemtime(RESET_FILE) > time() - DAY; }
 /** The setup code proves you own the store. Only its scrambled form is in this folder (setup.hash). */
 function admin_setup(bool $post): void {
-    $msg = '';
+    $msg = ''; $again = setting('admin_hash') !== '';
     if ($post) {
         $hash = trim((string)@file_get_contents(__DIR__ . '/setup.hash')); $pw = (string)($_POST['password'] ?? '');
         if (!same_origin() || too_many('setup', 10, 3600)) $msg = 'Too many tries. Wait an hour and try again.';
         elseif ($hash === '' || !hash_equals($hash, hash('sha256', preg_replace('/\s+/', '', post('code', 100))))) $msg = 'That setup code is not right. It is in SETUP-CODE.txt on your computer.';
         elseif (strlen($pw) < 10) $msg = 'Use at least 10 characters for the password.';
+        elseif ($again && !@unlink(RESET_FILE)) $msg = 'The store could not remove reset-password.txt. Delete it on Hostinger, make it again, then retry.';
         else {
             set_setting('admin_hash', password_hash($pw, PASSWORD_DEFAULT));
             set_setting('origin', (is_https() ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST']);
             sign_in(); go('admin');
         }
     }
-    admin_page('Set up your store', '<p class="lead">Enter the setup code, then choose the password you will use from now on.</p><form method="post" class="ad-form small"><label>Setup code<input name="code" autocomplete="off" required></label><label>New password<input type="password" name="password" autocomplete="new-password" minlength="10" required></label><p class="formmsg" role="alert">' . e($msg) . '</p><button class="btn">Create my store</button></form>', false);
+    admin_page($again ? 'Choose a new password' : 'Set up your store', '<p class="lead">Enter the setup code, then choose the password you will use from now on.' . ($again ? ' Your settings, products and orders stay as they are.' : '') . '</p><form method="post" class="ad-form small"><label>Setup code<input name="code" autocomplete="off" required></label><label>New password<input type="password" name="password" autocomplete="new-password" minlength="10" required></label><p class="formmsg" role="alert">' . e($msg) . '</p><button class="btn">' . ($again ? 'Save password' : 'Create my store') . '</button></form>', false);
 }
 function sign_in(): void { start_session(); session_regenerate_id(true); $_SESSION['admin'] = substr(hash('sha256', setting('admin_hash')), 0, 32); }
 function admin_login(bool $post, bool $expired): void {
@@ -47,7 +51,7 @@ function admin_login(bool $post, bool $expired): void {
         elseif (password_verify((string)$_POST['password'], setting('admin_hash'))) { sign_in(); go('admin'); }
         else $msg = 'Wrong password.';
     }
-    admin_page('Store admin', '<form method="post" action="' . e(url('admin/login')) . '" class="ad-form small"><label>Password<input type="password" name="password" autocomplete="current-password" required autofocus></label><p class="formmsg" role="alert">' . e($msg) . '</p><button class="btn">Sign in</button></form>', false);
+    admin_page('Store admin', '<form method="post" action="' . e(url('admin/login')) . '" class="ad-form small"><label>Password<input type="password" name="password" autocomplete="current-password" required autofocus></label><p class="formmsg" role="alert">' . e($msg) . '</p><button class="btn">Sign in</button></form><p class="tiny">Forgot it? Follow "Forgot the admin password" in START-HERE.md on your computer.</p>', false);
 }
 function admin_logout(): never { unset($_SESSION['admin']); go('admin/login'); }
 function save_password(): never {
