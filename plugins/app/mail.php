@@ -56,3 +56,16 @@ function deliver(string $to, string $from, string $subject, string $text, string
     @fwrite($s, "QUIT\r\n"); fclose($s);
 }
 function notify_owner(string $subject, array $blocks): void { if (ok_email(setting('notify_email'))) send_mail(setting('notify_email'), $subject, $subject, $blocks); }
+
+/** The Fable Clips account server cannot reach Hostinger's mail server itself, so it asks the store to send sign-in codes.
+ *  It proves who it is with the same secret the store uses to switch licences on. Only this one message can be sent. */
+function api_fable_code(): never {
+    $secret = setting('fable_secret'); $given = (string)($_SERVER['HTTP_X_STORE_SECRET'] ?? '');
+    if (strlen($secret) < 24 || !hash_equals(hash('sha256', $secret), hash('sha256', $given))) json_out(['error' => 'Not allowed.'], 401);
+    $b = json_decode((string)file_get_contents('php://input', false, null, 0, 4000), true);
+    $email = is_array($b) && is_string($b['email'] ?? null) ? strtolower(trim($b['email'])) : ''; $code = is_array($b) && is_string($b['code'] ?? null) ? $b['code'] : '';
+    if (!ok_email($email) || !preg_match('/^\d{6}$/', $code)) json_out(['error' => 'Bad request.'], 400);
+    if (hit('fable-code|' . hash('sha256', $email), 3600) > 8) json_out(['error' => 'Too many codes for this address.'], 429);
+    $ok = send_mail($email, 'Your Fable Clips sign-in code', 'Your sign-in code', [['label' => 'Type this in Fable Clips', 'key' => $code], 'It works for 10 minutes. If you did not ask for it, you can ignore this email.']);
+    json_out($ok ? ['ok' => true] : ['error' => 'The email could not be sent.'], $ok ? 200 : 502);
+}

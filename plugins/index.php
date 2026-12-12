@@ -25,7 +25,7 @@ try {
         if (!$post) json_out(['error' => 'Not found'], 404);
         match ($path) {
             'api/order' => api_order(), 'api/coupon' => api_coupon(), 'api/verify' => api_verify(), 'api/webhook' => api_webhook(),
-            'api/trial' => api_trial(), 'api/notify' => api_notify(), default => json_out(['error' => 'Not found'], 404),
+            'api/trial' => api_trial(), 'api/notify' => api_notify(), 'api/fable-code' => api_fable_code(), default => json_out(['error' => 'Not found'], 404),
         };
     }
     if ($seg[0] === 'admin') { require __DIR__ . '/app/admin.php'; admin_route(array_slice($seg, 1), $post); }
