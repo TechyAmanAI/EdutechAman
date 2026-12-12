@@ -1,0 +1,3 @@
+# Hostinger: keep repository files private
+RedirectMatch 404 /\.git
+RedirectMatch 404 ^/(README\.md|vercel\.json)$

@@ -1,6 +1,0 @@
-{
-  "name": "Motion Graphics & AI Video Portfolio",
-  "description": "Professional cinematic portfolio for a motion graphics editor and generative AI video producer with smooth scroll, interactive 3D, reels carousel, and secure contact form.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
