@@ -89,7 +89,7 @@ function sitemap(): void {
 function view(string $name, array $v = []): void {
     extract($v, EXTR_SKIP);
     ob_start(); require __DIR__ . "/views/$name.php"; $body = ob_get_clean();
-    require __DIR__ . '/views/layout.php';
+    ob_start(); require __DIR__ . '/views/layout.php'; ob_end_flush(); // built in full first: the header may still need the session
 }
 function icon(string $n): string {
     $d = [

@@ -168,6 +168,7 @@ function http_json(string $method, string $url, ?array $body, array $headers = [
     curl_setopt_array($c, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $h, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_FOLLOWLOCATION => false]);
     if ($basic !== null) curl_setopt($c, CURLOPT_USERPWD, $basic);
     $r = curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_RESPONSE_CODE);
+    if ($r === false) error_log('[store] no answer from ' . parse_url($url, PHP_URL_HOST) . ': ' . curl_error($c));
     $j = is_string($r) ? json_decode($r, true) : null;
     return [$r === false ? 0 : $code, is_array($j) ? $j : []];
 }

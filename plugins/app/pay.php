@@ -8,7 +8,7 @@ function rzp(string $method, string $path, ?array $body = null): array {
 }
 function rzp_create(array $o): string {
     [$c, $r] = rzp('POST', 'orders', ['amount' => (int)$o['amount'], 'currency' => 'INR', 'receipt' => 'store-' . $o['id'], 'notes' => ['product' => $o['product'], 'plan' => $o['plan_label']]]);
-    if ($c !== 200 || empty($r['id'])) throw new RuntimeException('Razorpay: ' . ($r['error']['description'] ?? "no answer ($c)"));
+    if ($c !== 200 || empty($r['id'])) throw new RuntimeException('Razorpay: ' . ($r['error']['description'] ?? "no answer ($c)"), $c);
     q('UPDATE orders SET rzp_order=? WHERE id=?', [$r['id'], $o['id']]);
     return $r['id'];
 }
@@ -44,9 +44,10 @@ function api_order(): never {
     try { $id = rzp_create($o); }
     catch (Throwable $x) {
         q("UPDATE orders SET status='failed', fulfil_error=? WHERE id=?", [$x->getMessage(), $o['id']]);
-        json_out(['error' => 'The payment service did not answer. You have not been charged. Please try again.'], 502);
+        if ($x->getCode() === 401) json_out(['error' => is_admin() ? 'Razorpay refused your keys. Check the key ID and key secret in Settings.' : 'Payments are not working right now. You have not been charged. Please contact us.'], 401);
+        json_out(['error' => 'The payment service did not answer. You have not been charged. Please try again.'], 500);
     }
-    json_out(['key' => setting('rzp_key'), 'order_id' => $id, 'amount' => (int)$o['amount'], 'name' => $p['name'], 'description' => $plan['label'] . ' plan', 'email' => $email, 'buyer' => $o['name']]);
+    json_out(['key' => setting('rzp_key'), 'order_id' => $id, 'amount' => (int)$o['amount'], 'currency' => 'INR', 'name' => $p['name'], 'description' => $plan['label'] . ' plan', 'email' => $email, 'buyer' => $o['name']]);
 }
 function api_coupon(): never {
     if (!same_origin() || too_many('coupon', 20, 3600)) json_out(['error' => 'Too many tries. Please wait a few minutes.'], 429);

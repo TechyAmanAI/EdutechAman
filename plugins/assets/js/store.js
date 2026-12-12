@@ -54,7 +54,7 @@
       send('order', d).then(function (o) {
         if (o.error) { btn.disabled = false; return say(pay, o.error); }
         var box = new window.Razorpay({
-          key: o.key, order_id: o.order_id, amount: o.amount, currency: 'INR', name: o.name, description: o.description,
+          key: o.key, order_id: o.order_id, amount: o.amount, currency: o.currency, name: o.name, description: o.description,
           prefill: { email: o.email, name: o.buyer }, theme: { color: '#2b3bff' },
           modal: { ondismiss: function () { btn.disabled = false; say(pay, 'Payment not finished. Nothing was charged.'); } },
           handler: function (r) {
