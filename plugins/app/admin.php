@@ -13,7 +13,7 @@ function admin_route(array $s, bool $post): void {
         check_csrf();
         match ($at) {
             'logout' => admin_logout(), 'settings' => save_settings(), 'orders' => order_action(), 'products' => save_product($s[1] ?? ''), 'upload' => upload_chunk(),
-            'files' => file_action(), 'coupons' => save_coupon(), 'password' => save_password(), 'mailtest' => mail_test(), default => go('admin'),
+            'files' => file_action(), 'coupons' => save_coupon(), 'password' => save_password(), 'mailtest' => mail_test(), 'rzptest' => flash(rzp_check(), 'admin/settings'), default => go('admin'),
         };
     }
     match ($at) {
@@ -251,6 +251,7 @@ function admin_settings(): void {
         . '<h2 id="business">Business details</h2><p>Shown on the Contact page and in the legal pages.</p><div class="two">' . $f('store_name', 'Store name') . $f('business_name', 'Business or legal name') . $f('support_email', 'Support email', '', 'email') . $f('whatsapp', 'WhatsApp number', 'With country code, digits only') . $f('address', 'Address') . $f('city', 'City, for legal disputes') . '</div>'
         . '<h2 id="licences">Licence servers</h2><p>The store asks these to switch licences on and off.</p><div class="two">' . $f('capsyfx_server', 'CapsyFX server') . $f('capsyfx_secret', 'CapsyFX admin secret', 'In your CapsyFX folder: tools/licence-server/admin.config.json') . $f('fable_server', 'Fable Clips server') . $f('fable_secret', 'Fable Clips store secret', 'The STORE_SECRET of the Fable account server') . $f('fable_trial_minutes', 'Minutes in the Fable trial') . '</div>'
         . '<button class="btn">Save settings</button></form>'
+        . '<h2>Check Razorpay</h2><form method="post" action="' . e(url('admin/rzptest')) . '">' . csrf_field() . '<button class="btn quiet">Test Razorpay keys</button></form>'
         . '<h2>Check email</h2><form method="post" action="' . e(url('admin/mailtest')) . '">' . csrf_field() . '<button class="btn quiet">Send a test to ' . e(setting('notify_email')) . '</button></form>'
         . '<h2>Change password</h2><form method="post" action="' . e(url('admin/password')) . '" class="ad-form row">' . csrf_field() . '<label>Current<input type="password" name="old" autocomplete="current-password" required></label><label>New<input type="password" name="password" autocomplete="new-password" minlength="10" required></label><button class="btn quiet">Change</button></form>';
     admin_page('Settings', $h);

@@ -8,9 +8,23 @@ function rzp(string $method, string $path, ?array $body = null): array {
 }
 function rzp_create(array $o): string {
     [$c, $r] = rzp('POST', 'orders', ['amount' => (int)$o['amount'], 'currency' => 'INR', 'receipt' => 'store-' . $o['id'], 'notes' => ['product' => $o['product'], 'plan' => $o['plan_label']]]);
-    if ($c !== 200 || empty($r['id'])) throw new RuntimeException('Razorpay: ' . ($r['error']['description'] ?? "no answer ($c)"), $c);
+    if ($c !== 200 || empty($r['id'])) throw new RuntimeException('Razorpay: ' . rzp_reason($c, $r), $c);
     q('UPDATE orders SET rzp_order=? WHERE id=?', [$r['id'], $o['id']]);
     return $r['id'];
+}
+/** Razorpay's own words, or why it could not be reached. Never holds a key. */
+function rzp_reason(int $c, array $r): string {
+    if ($c === 0) return 'could not connect (' . ($GLOBALS['http_error'] ?? '') . ')';
+    return ($r['error']['description'] ?? 'no description') . " (HTTP $c)";
+}
+/** Settings, "Test Razorpay keys": asks Razorpay for one order, which needs a working key pair. */
+function rzp_check(): string {
+    if (!pay_ready()) return 'Add the key ID and key secret first.';
+    [$c, $r] = rzp('GET', 'orders?count=1');
+    $mode = pay_test() ? 'test' : 'live';
+    if ($c === 200) return "Razorpay accepted your $mode keys.";
+    if ($c === 401) return "Razorpay refused these $mode keys. The key ID and key secret must be a pair from the same mode (Test or Live) in the Razorpay dashboard.";
+    return 'Razorpay check failed: ' . rzp_reason($c, $r);
 }
 /** True only when Razorpay confirms this payment is for this order, for the full amount, and captured. */
 function rzp_confirm(array $o, string $payment): bool {
@@ -45,7 +59,7 @@ function api_order(): never {
     catch (Throwable $x) {
         q("UPDATE orders SET status='failed', fulfil_error=? WHERE id=?", [$x->getMessage(), $o['id']]);
         if ($x->getCode() === 401) json_out(['error' => is_admin() ? 'Razorpay refused your keys. Check the key ID and key secret in Settings.' : 'Payments are not working right now. You have not been charged. Please contact us.'], 401);
-        json_out(['error' => 'The payment service did not answer. You have not been charged. Please try again.'], 500);
+        json_out(['error' => 'The payment service did not answer. You have not been charged. Please try again.' . (is_admin() ? ' For you, the owner: ' . $x->getMessage() : '')], 500);
     }
     json_out(['key' => setting('rzp_key'), 'order_id' => $id, 'amount' => (int)$o['amount'], 'currency' => 'INR', 'name' => $p['name'], 'description' => $plan['label'] . ' plan', 'email' => $email, 'buyer' => $o['name']]);
 }
